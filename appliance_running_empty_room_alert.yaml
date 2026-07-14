@@ -1,0 +1,90 @@
+blueprint:
+  name: Appliance Running in an Empty Room
+  description: >-
+    Runs configurable alert actions when an appliance has remained active and
+    its room has remained empty for their independently configured durations.
+
+    The automation listens for either timer to become satisfied, then verifies
+    both conditions. This means it still alerts if the room becomes empty after
+    the appliance has already been running for a long time. It pairs naturally
+    with the Power-Based Appliance Activity blueprint.
+  domain: automation
+  author: Jay Birkett
+  source_url: https://github.com/Two-Waters/ha-blueprint-appliance-running-empty-room-alert/blob/main/appliance_running_empty_room_alert.yaml
+  homeassistant:
+    min_version: "2024.10.0"
+  input:
+    state_helper:
+      name: Appliance activity helper
+      description: input_boolean that is on while the appliance is considered active.
+      selector:
+        entity:
+          domain: input_boolean
+    on_for_minutes:
+      name: Minimum running time
+      description: The appliance must have remained active for at least this long.
+      default: 15
+      selector:
+        number:
+          min: 1
+          max: 240
+          step: 1
+          unit_of_measurement: minutes
+    occupancy_sensor:
+      name: Room occupancy sensor
+      description: Presence, occupancy or motion sensor for the appliance's room.
+      selector:
+        entity:
+          domain: binary_sensor
+          device_class:
+            - occupancy
+            - motion
+            - presence
+    empty_for_minutes:
+      name: Minimum empty time
+      description: The room must have continuously reported empty for this long.
+      default: 10
+      selector:
+        number:
+          min: 0
+          max: 120
+          step: 1
+          unit_of_measurement: minutes
+    alert_actions:
+      name: Alert actions
+      description: Notifications or other actions to run when both timers are satisfied.
+      selector:
+        action: {}
+
+mode: single
+max_exceeded: silent
+
+triggers:
+  - trigger: state
+    entity_id: !input state_helper
+    to: "on"
+    for:
+      minutes: !input on_for_minutes
+    id: appliance_mature
+  - trigger: state
+    entity_id: !input occupancy_sensor
+    to: "off"
+    for:
+      minutes: !input empty_for_minutes
+    id: room_empty
+
+conditions:
+  - condition: state
+    entity_id: !input state_helper
+    state: "on"
+    for:
+      minutes: !input on_for_minutes
+  - condition: state
+    entity_id: !input occupancy_sensor
+    state: "off"
+    for:
+      minutes: !input empty_for_minutes
+
+actions:
+  - sequence: !input alert_actions
+
